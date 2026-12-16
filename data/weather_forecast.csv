@@ -1,0 +1,4 @@
+temperature_2m_mean,temperature_2m_max,temperature_2m_min,relative_humidity_2m_mean,precipitation_sum,wind_speed_10m_mean,wind_speed_10m_max,wind_direction_10m_dominant,surface_pressure_mean,shortwave_radiation_sum,issued,target_date
+24.7,33.1,17.6,52,0.0,4.5,14.7,285,951.9,17.68,2026-12-16,2026-12-16
+24.2,31.9,18.2,47,0.0,4.7,12.1,283,951.0,17.15,2026-12-16,2026-12-17
+23.9,31.7,16.4,39,0.0,3.0,8.0,15,951.9,18.0,2026-12-16,2026-12-18

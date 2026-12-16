@@ -1,0 +1,28 @@
+[project]
+name = "airsense-pune"
+version = "0.1.0"
+description = "Next-day PM2.5 forecasting for Pune, run as a monitored daily service"
+readme = "README.md"
+license = "MIT"
+authors = [{ name = "Aditya Girish Bhoite" }]
+requires-python = ">=3.12"
+dependencies = [
+    "httpx>=0.27",
+    "pandas>=2.2",
+]
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[project.scripts]
+airsense = "airsense.__main__:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/airsense"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
