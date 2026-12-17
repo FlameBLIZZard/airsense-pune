@@ -1,4 +1,4 @@
-"""Command line: python -m airsense {stations,collect,backfill,check,status,train,forecast,drift}."""
+"""Command line: python -m airsense {stations,collect,backfill,check,status,train,forecast,drift,site}."""
 
 from __future__ import annotations
 
@@ -193,6 +193,16 @@ def cmd_drift(args: argparse.Namespace) -> int:
     return 1 if st["alert"] else 0
 
 
+def cmd_site(args: argparse.Namespace) -> int:
+    """Build the static dashboard published to GitHub Pages."""
+    from pathlib import Path
+
+    from airsense import site
+
+    print(site.build(Path(args.out)))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="airsense")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -211,6 +221,9 @@ def main(argv: list[str] | None = None) -> int:
     fc.add_argument("--retrain", action="store_true")
     fc.set_defaults(fn=cmd_forecast)
     sub.add_parser("drift", help="compare live error with the backtest; exit 1 on alert").set_defaults(fn=cmd_drift)
+    si = sub.add_parser("site", help="build the static dashboard for GitHub Pages")
+    si.add_argument("--out", default="site")
+    si.set_defaults(fn=cmd_site)
     args = p.parse_args(argv)
     return args.fn(args)
 

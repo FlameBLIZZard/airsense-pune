@@ -9,3 +9,4 @@ build/
 mlruns/
 mlflow.db
 mlartifacts/
+site/
