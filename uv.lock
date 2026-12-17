@@ -182,6 +182,7 @@ dependencies = [
     { name = "httpx" },
     { name = "lightgbm" },
     { name = "pandas" },
+    { name = "scikit-learn" },
 ]
 
 [package.dev-dependencies]
@@ -202,6 +203,7 @@ requires-dist = [
     { name = "httpx", specifier = ">=0.27" },
     { name = "lightgbm", specifier = ">=4.7.0" },
     { name = "pandas", specifier = ">=2.2" },
+    { name = "scikit-learn", specifier = ">=1.10.0" },
 ]
 
 [package.metadata.requires-dev]
