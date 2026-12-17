@@ -17,7 +17,18 @@ import pandas as pd
 
 from airsense import config, forecast, model as M
 
-COLORS = {"measured": "#8d99ae", "backtest forecast": "#d1495b", "live forecast": "#f4a261"}
+# Palette shared with the portfolio: ink for what was measured, green for the model, grey for the baseline.
+COLORS = {"measured": "#0A0A0A", "backtest forecast": "#16A34A", "live forecast": "#22C55E"}
+FONT = "IBM Plex Sans, Segoe UI, system-ui, sans-serif"
+MONO = "IBM Plex Mono, ui-monospace, monospace"
+VEGA_CONFIG = {
+    "font": FONT,
+    "view": {"stroke": None},
+    "axis": {"labelFont": MONO, "labelFontSize": 11, "labelColor": "#5C5C5C", "titleFont": MONO, "titleFontSize": 11,
+             "titleFontWeight": 500, "titleColor": "#0A0A0A", "domainColor": "#0A0A0A", "domainWidth": 2,
+             "tickColor": "#0A0A0A", "gridColor": "#E5E5E5"},
+    "legend": {"labelFont": MONO, "labelFontSize": 11, "symbolStrokeWidth": 3},
+}
 
 
 def _records(df: pd.DataFrame) -> list[dict]:
@@ -41,10 +52,10 @@ def _history_spec(city: pd.DataFrame, bt: pd.DataFrame, live: pd.DataFrame) -> d
              "scale": {"domain": list(COLORS), "range": list(COLORS.values())},
              "legend": {"orient": "top"}}
     return {
-        "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
-        "width": "container", "height": 320, "data": {"values": data},
+        "$schema": "https://vega.github.io/schema/vega-lite/v5.json", "config": VEGA_CONFIG,
+        "width": "container", "height": 340, "data": {"values": data},
         "layer": [
-            {"mark": {"type": "line", "strokeWidth": 1.6},
+            {"mark": {"type": "line", "strokeWidth": 1.8},
              "params": [{"name": "zoom", "select": "interval", "bind": "scales", "encodings": ["x"]}],
              "encoding": {"x": {"field": "day", "type": "temporal", "title": None},
                           "y": {"field": "value", "type": "quantitative", "title": "PM2.5, µg/m³"},
@@ -52,7 +63,7 @@ def _history_spec(city: pd.DataFrame, bt: pd.DataFrame, live: pd.DataFrame) -> d
                           "tooltip": [{"field": "day", "type": "temporal"}, {"field": "series"},
                                       {"field": "value", "type": "quantitative", "format": ".1f"}]}},
             {"transform": [{"filter": "datum.series == 'live forecast'"}],
-             "mark": {"type": "point", "filled": True, "size": 70},
+             "mark": {"type": "square", "filled": True, "size": 120, "stroke": "#0A0A0A", "strokeWidth": 2},
              "encoding": {"x": {"field": "day", "type": "temporal"}, "y": {"field": "value", "type": "quantitative"},
                           "color": {**color, "legend": None}}},
         ],
@@ -63,15 +74,15 @@ def _months_spec(months: pd.DataFrame) -> dict:
     long = months.melt("month", ["mae_persistence", "mae_lgbm"], var_name="method", value_name="mae")
     long["method"] = long["method"].map({"mae_persistence": "persistence", "mae_lgbm": "LightGBM"})
     return {
-        "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
-        "width": "container", "height": 220, "data": {"values": _records(long)},
-        "mark": {"type": "bar"},
+        "$schema": "https://vega.github.io/schema/vega-lite/v5.json", "config": VEGA_CONFIG,
+        "width": "container", "height": 240, "data": {"values": _records(long)},
+        "mark": {"type": "bar", "stroke": "#0A0A0A", "strokeWidth": 1.5},
         "encoding": {
             "x": {"field": "month", "type": "ordinal", "title": None},
             "xOffset": {"field": "method"},
             "y": {"field": "mae", "type": "quantitative", "title": "MAE, µg/m³"},
             "color": {"field": "method", "type": "nominal", "title": None, "legend": {"orient": "top"},
-                      "scale": {"domain": ["persistence", "LightGBM"], "range": ["#8d99ae", "#d1495b"]}},
+                      "scale": {"domain": ["persistence", "LightGBM"], "range": ["#E5E5E5", "#22C55E"]}},
             "tooltip": [{"field": "month"}, {"field": "method"}, {"field": "mae", "format": ".2f"}],
         },
     }
@@ -105,36 +116,35 @@ def build(out: Path) -> Path:
     months = pd.DataFrame(bt_json["horizons"][str(forecast.HORIZON)]["test_by_month"])
     nxt = live.sort_values("issued").iloc[-1] if len(live) else None
 
-    cards = [
-        (f"Measured {latest_day:%d %b %Y}", f"{city.loc[latest_day, 'pm25']:.0f} µg/m³",
-         f"median of {int(city.loc[latest_day, 'n_stations'])} stations"),
-    ]
+    pm_now = f"{city.loc[latest_day, 'pm25']:.0f}"
+    cards = [("", f"Measured · {latest_day:%d %b}", pm_now, "µg/m³",
+              f"median of {int(city.loc[latest_day, 'n_stations'])} stations")]
     if nxt is not None:
-        cards.append((f"Forecast for {nxt['target_date']:%d %b %Y}", f"{nxt['forecast']:.0f} µg/m³",
+        cards.append(("green", f"Forecast · {nxt['target_date']:%d %b}", f"{nxt['forecast']:.0f}", "µg/m³",
                       f"persistence says {nxt['persistence']:.0f}"))
-    cards.append(("Backtest error (test months)", f"MAE {test['mae_lgbm']:.2f}",
-                  f"{test['gain_vs_persistence']:.0%} below persistence ({test['mae_persistence']:.2f})"))
+    cards.append(("ink", "Backtest · test months", f"{test['gain_vs_persistence']:.0%}", "lower error",
+                  f"MAE {test['mae_lgbm']:.2f} vs persistence {test['mae_persistence']:.2f}"))
     if drift["alert"]:
-        drift_card = ("Drift", "ALERT", "; ".join(drift["reasons"]), "alert")
+        cards.append(("ink", "Drift check", "ALERT", "", "; ".join(drift["reasons"])))
     elif "live_mae" in drift:
-        drift_card = ("Drift", "OK", f"live MAE {drift['live_mae']} vs expected {drift['expected_mae']}", "ok")
+        cards.append(("green", "Drift check", "OK", "", f"live MAE {drift['live_mae']} vs expected {drift['expected_mae']}"))
     else:
-        drift_card = ("Drift check", "Warming up", drift["state"], "")
+        cards.append(("", "Drift check", "Warming up", "", drift["state"]))
     cards_html = "".join(
-        f'<div class="card"><div class="k">{html.escape(k)}</div><div class="v">{html.escape(v)}</div>'
-        f'<div class="s">{html.escape(s)}</div></div>' for k, v, s in cards
-    ) + (f'<div class="card {drift_card[3]}"><div class="k">{drift_card[0]}</div><div class="v">{drift_card[1]}</div>'
-         f'<div class="s">{html.escape(drift_card[2])}</div></div>')
+        f'<div class="card brut {cls}"><div class="k">{html.escape(k)}</div>'
+        f'<div class="v{" long" if len(v) > 5 else ""}">{html.escape(v)}<small>{html.escape(u)}</small></div><div class="s">{html.escape(sub)}</div></div>'
+        for cls, k, v, u, sub in cards
+    )
 
     if scored.empty:
-        live_html = ("<p class='muted'>No live forecast has been scored yet. A forecast is scored once its target day "
+        live_html = ("<p class='muted brut' style='padding:16px 18px;max-width:none'>No live forecast has been scored yet. A forecast is scored once its target day "
                      "has been measured; the drift check starts after "
                      f"{forecast.MIN_SCORED} scored forecasts.</p>")
     else:
         recent = scored.tail(30)[["target_date", "forecast", "persistence", "measured", "err_model", "err_persistence"]]
         recent = recent.assign(target_date=recent["target_date"].dt.strftime("%Y-%m-%d")).round(1).iloc[::-1]
-        live_html = _table(recent.rename(columns={"target_date": "day", "err_model": "model error",
-                                                  "err_persistence": "persistence error"}))
+        live_html = "<div class='scroll'>" + _table(recent.rename(columns={"target_date": "day", "err_model": "model error",
+                                                  "err_persistence": "persistence error"})) + "</div>"
 
     pm["date"] = pd.to_datetime(pm["date"])
     last = pm.sort_values("date").groupby("sensor_id").tail(1)
@@ -167,65 +177,127 @@ TEMPLATE = """<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AirSense Pune: next-day PM2.5 forecast</title>
+<title>AirSense Pune · Aditya Bhoite</title>
+<meta name="theme-color" content="#FFFFFF">
+<meta name="description" content="Next-day PM2.5 forecast for Pune, issued every morning and scored against what was measured.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anek+Devanagari:wdth,wght@75..125,400..800&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-  :root {{ --ink:#1f2430; --muted:#5f6675; --line:#e1e4ea; --bg:#f7f8fa; --ok:#2f7d32; --alert:#c62828; }}
+  /* Theme shared with Aditya Bhoite's portfolio: white paper, ink, one green; 3px ink blocks with hard shadows. */
+  :root {{ --paper:#FFFFFF; --ink:#0A0A0A; --ink-2:#5C5C5C; --soft:#E5E5E5; --well:#F4F4F4;
+          --green:#22C55E; --green-ink:#15803D; --green-wash:#DCFCE7; --ease:cubic-bezier(0.22,1,0.36,1);
+          --display:"Anek Devanagari","Noto Sans Devanagari",system-ui,sans-serif;
+          --sans:"IBM Plex Sans","Segoe UI",Roboto,system-ui,sans-serif; --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace; }}
   * {{ box-sizing: border-box; }}
-  body {{ margin:0; font:15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color:var(--ink); background:var(--bg); }}
-  main {{ max-width: 1040px; margin: 0 auto; padding: 28px 20px 48px; }}
-  h1 {{ margin: 0 0 4px; font-size: 26px; }}
-  h2 {{ margin: 32px 0 10px; font-size: 18px; }}
-  .muted, .lede {{ color: var(--muted); }}
-  .lede {{ margin: 0 0 20px; max-width: 80ch; }}
-  .cards {{ display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }}
-  .card {{ background:#fff; border:1px solid var(--line); border-radius:10px; padding:14px 16px; }}
-  .card .k {{ color: var(--muted); font-size: 13px; }}
-  .card .v {{ font-size: 26px; font-weight: 650; margin: 2px 0; font-variant-numeric: tabular-nums; }}
-  .card .s {{ color: var(--muted); font-size: 13px; }}
-  .card.ok .v {{ color: var(--ok); }} .card.alert .v {{ color: var(--alert); }}
-  .panel {{ background:#fff; border:1px solid var(--line); border-radius:10px; padding:14px; }}
+  html {{ background: var(--paper); }}
+  body {{ margin:0; font: 400 1.0625rem/1.6 var(--sans); color:var(--ink); background:var(--paper); -webkit-font-smoothing: antialiased; }}
+  ::selection {{ background: var(--green); color: var(--ink); }}
+  :focus-visible {{ outline: 2px solid var(--green-ink); outline-offset: 3px; }}
+  a {{ color: inherit; }}
+  .wrap {{ max-width: 1200px; margin: 0 auto; padding: 0 20px; }}
+  .bar {{ border-bottom: 3px solid var(--ink); }}
+  .bar .wrap {{ display:flex; align-items:center; justify-content:space-between; gap:16px; height:60px; }}
+  .me {{ font: 800 1.35rem/1 var(--display); text-decoration:none; font-variation-settings: 'wdth' 110; }}
+  .nav {{ display:flex; gap:18px; font: 500 0.8125rem/1 var(--mono); text-transform: uppercase; }}
+  .nav a {{ text-decoration:none; position:relative; }}
+  .nav a::after {{ content:''; position:absolute; left:0; right:0; bottom:-4px; height:2px; background:var(--green);
+                  transform:scaleX(0); transform-origin:left; transition: transform 160ms var(--ease); }}
+  .nav a:hover::after, .nav a[aria-current]::after {{ transform:scaleX(1); }}
+  .tags {{ display:flex; flex-wrap:wrap; gap:10px; margin: 40px 0 8px; }}
+  .tag {{ display:inline-flex; align-items:center; gap:6px; border:2px solid var(--ink); padding:2px 8px;
+         font: 500 0.8125rem/1.3 var(--mono); text-transform:uppercase; }}
+  .tag.live {{ background: var(--green); }}
+  .dot {{ width:8px; height:8px; background: var(--ink); display:inline-block; animation: blink 1.6s steps(2) infinite; }}
+  @keyframes blink {{ 50% {{ opacity: .2; }} }}
+  h1 {{ font: 800 clamp(3.2rem, 10vw, 8rem)/0.85 var(--display); letter-spacing:-0.03em; margin: 22px 0 0;
+       font-variation-settings: 'wdth' 125; }}
+  h2 {{ font: 700 clamp(1.6rem, 3vw, 2.3rem)/1.05 var(--display); margin: 72px 0 14px; }}
+  h2 .num {{ font: 500 0.8125rem/1 var(--mono); vertical-align: middle; margin-right: 10px; color: var(--ink-2); }}
+  .lede {{ font-size: 1.2rem; line-height:1.5; max-width: 60ch; margin: 18px 0 40px; }}
+  .lede mark {{ background: var(--green); color: var(--ink); padding: 0 4px; }}
+  .muted {{ color: var(--ink-2); max-width: 75ch; }}
+  .brut {{ border:3px solid var(--ink); box-shadow: 8px 8px 0 var(--ink); background: var(--paper); }}
+  .cards {{ display:grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 24px; }}
+  .card {{ padding: 16px 18px; }}
+  .card:nth-child(odd) {{ transform: rotate(-0.6deg); }} .card:nth-child(even) {{ transform: rotate(0.6deg); }}
+  .card.green {{ background: var(--green); }}
+  .card.ink {{ background: var(--ink); color: var(--paper); box-shadow: 8px 8px 0 var(--green); }}
+  .card.ink .v {{ color: var(--green); }}
+  .card .k {{ font: 500 0.75rem/1.3 var(--mono); text-transform: uppercase; opacity: .8; }}
+  .card .v {{ font: 800 3.2rem/1 var(--display); margin: 10px 0 4px; font-variant-numeric: tabular-nums; }}
+  .card .v.long {{ font-size: 2.3rem; }}
+  .card .v small {{ font: 500 0.8125rem/1 var(--mono); margin-left: 8px; text-transform: uppercase; }}
+  .card .s {{ font-size: 0.9rem; opacity: .85; }}
+  .panel {{ padding: 18px; }}
   .chart {{ width: 100%; }}
-  table {{ border-collapse: collapse; width: 100%; font-size: 14px; background:#fff; }}
-  th, td {{ text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--line); }}
-  th {{ color: var(--muted); font-weight: 600; }}
-  .scroll {{ overflow-x: auto; border:1px solid var(--line); border-radius:10px; }}
-  footer {{ margin-top: 32px; color: var(--muted); font-size: 13px; }}
-  a {{ color: #1d5fbf; }}
+  table {{ border-collapse: collapse; width: 100%; font-size: 0.95rem; background: var(--paper); }}
+  th, td {{ text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--soft); }}
+  th {{ font: 500 0.75rem/1.3 var(--mono); text-transform: uppercase; background: var(--ink); color: var(--paper); border: 0; }}
+  td {{ font-variant-numeric: tabular-nums; }}
+  tbody tr:hover {{ background: var(--green-wash); }}
+  .scroll {{ overflow-x: auto; border: 3px solid var(--ink); }}
+  .split {{ display:grid; grid-template-columns: 1fr 1fr; gap: 36px; }}
+  @media (max-width: 820px) {{ .split {{ grid-template-columns: 1fr; }} }}
+  footer {{ margin: 80px 0 40px; padding-top: 20px; border-top: 3px solid var(--ink); display:flex; flex-wrap:wrap;
+           justify-content:space-between; align-items:center; gap:16px; font: 500 0.8125rem/1.4 var(--mono); text-transform:uppercase; }}
+  .bbtn {{ display:inline-flex; align-items:center; gap:8px; border:3px solid var(--ink); box-shadow:5px 5px 0 var(--ink);
+          background: var(--ink); color: var(--green); padding: 10px 18px; text-decoration:none;
+          font: 500 0.875rem/1 var(--mono); text-transform: uppercase;
+          transition: transform 120ms var(--ease), box-shadow 120ms var(--ease); }}
+  .bbtn:hover {{ transform: translate(-3px,-3px); box-shadow: 8px 8px 0 var(--ink); }}
+  .bbtn:active {{ transform: translate(4px,4px); box-shadow: 0 0 0 var(--ink); }}
+  @media (prefers-reduced-motion: reduce) {{ *, *::before, *::after {{ animation: none !important; transition: none !important; }} }}
 </style>
 </head>
 <body>
-<main>
-  <h1>AirSense Pune: next-day PM2.5</h1>
-  <p class="lede">Every morning a GitHub Action collects yesterday's PM2.5 from the CPCB/MPCB stations within 25 km
-    of Pune, checks the data, forecasts tomorrow's city-wide value with LightGBM and compares live error with the
-    backtest. The city value is the median of the stations' daily means. This page is rebuilt after every run.</p>
+<header class="bar"><div class="wrap">
+  <a class="me" href="https://github.com/FlameBLIZZard">Aditya Bhoite</a>
+  <nav class="nav" aria-label="Projects">
+    <a href="https://flameblizzard.github.io/leaflens/">LeafLens</a>
+    <a href="https://flameblizzard.github.io/airsense-pune/" aria-current="page">AirSense</a>
+    <a href="https://github.com/FlameBLIZZard">GitHub ↗</a>
+  </nav>
+</div></header>
+<main class="wrap">
+  <div class="tags">
+    <span class="tag live"><span class="dot"></span>Live · updated daily</span>
+    <span class="tag">Time series</span>
+    <span class="tag">MLOps</span>
+  </div>
+  <h1>AirSense Pune</h1>
+  <p class="lede">Every morning at 9 a GitHub Action collects yesterday's PM2.5 from the government stations around Pune,
+    checks the data, and forecasts <mark>tomorrow's</mark> city-wide value with LightGBM. Then it scores past forecasts against
+    what was measured, and raises an alert if the model drifts.</p>
 
   <div class="cards">{cards}</div>
 
-  <h2>Measured vs forecast (last 12 months; drag to pan, scroll to zoom)</h2>
-  <div class="panel"><div id="history" class="chart"></div></div>
+  <h2><span class="num">01</span>Measured vs forecast</h2>
+  <p class="muted">Last 12 months. Ink is what the stations measured; green is the model. Drag to pan, scroll to zoom.</p>
+  <div class="brut panel"><div id="history" class="chart"></div></div>
 
-  <h2>Backtest by month (test period, next-day forecasts)</h2>
-  <p class="muted">Walk-forward: refit at the start of each month using only days already measured. Settings were
+  <h2><span class="num">02</span>Does it beat "tomorrow = today"?</h2>
+  <p class="muted">Walk-forward backtest: refit at the start of each month using only days already measured. Settings were
     chosen on Oct 2025 to Mar 2026 and not changed after. Over {days} test days the 95% interval for the gain over
     persistence is {ci} (block bootstrap over weeks).</p>
-  <div class="panel"><div id="months" class="chart"></div></div>
-  <div class="scroll" style="margin-top:10px">{months_table}</div>
+  <div class="brut panel"><div id="months" class="chart"></div></div>
+  <div class="scroll" style="margin-top:28px">{months_table}</div>
 
-  <h2>Live forecasts, scored</h2>
-  <p class="muted">Alert rule: over the last {window} scored forecasts (at least {min_scored}), alert if the live MAE
-    is more than {ratio}&times; the backtest MAE for the same calendar months, or if the model is worse than
-    persistence. Model version {version}, trained through {trained}; it retrains on the 1st of each month.</p>
+  <h2><span class="num">03</span>Live forecasts, scored</h2>
+  <p class="muted">Alert rule: over the last {window} scored forecasts (at least {min_scored}), alert if the live MAE is
+    more than {ratio}&times; the backtest MAE for the same calendar months, or if the model is worse than persistence.
+    Model version {version}, trained through {trained}; it retrains on the 1st of each month.</p>
   {live}
 
-  <h2>Stations</h2>
-  <div class="scroll">{stations}</div>
+  <div class="split">
+    <div><h2><span class="num">04</span>Stations</h2><div class="scroll">{stations}</div></div>
+    <div><h2><span class="num">05</span>Collector runs</h2><div class="scroll">{runs}</div></div>
+  </div>
 
-  <h2>Collector runs</h2>
-  <div class="scroll">{runs}</div>
-
-  <footer>Built {built}. Data: OpenAQ (CPCB, MPCB) and Open-Meteo. Code:
-    <a href="https://github.com/FlameBLIZZard/airsense-pune">github.com/FlameBLIZZard/airsense-pune</a></footer>
+  <footer>
+    <span>Built {built} · data: OpenAQ (CPCB, MPCB), Open-Meteo · by Aditya Bhoite</span>
+    <a class="bbtn" href="https://github.com/FlameBLIZZard/airsense-pune">Read the code ↗</a>
+  </footer>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/vega@5"></script>
 <script src="https://cdn.jsdelivr.net/npm/vega-lite@5"></script>
