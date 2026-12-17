@@ -252,10 +252,11 @@ TEMPLATE = """<!DOCTYPE html>
 </head>
 <body>
 <header class="bar"><div class="wrap">
-  <a class="me" href="https://github.com/FlameBLIZZard">Aditya Bhoite</a>
+  <a class="me" href="https://flameblizzard.github.io/">Aditya Bhoite</a>
   <nav class="nav" aria-label="Projects">
     <a href="https://flameblizzard.github.io/leaflens/">LeafLens</a>
     <a href="https://flameblizzard.github.io/airsense-pune/" aria-current="page">AirSense</a>
+    <a href="https://flameblizzard.github.io/#work">All projects</a>
     <a href="https://github.com/FlameBLIZZard">GitHub ↗</a>
   </nav>
 </div></header>
