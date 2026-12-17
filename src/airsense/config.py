@@ -20,6 +20,10 @@ PM25_CSV = DATA_DIR / "pm25_daily.csv"
 WEATHER_CSV = DATA_DIR / "weather_daily.csv"
 WEATHER_FORECAST_CSV = DATA_DIR / "weather_forecast.csv"
 RUNS_CSV = DATA_DIR / "runs.csv"
+WEATHER_FC_DAY2_CSV = DATA_DIR / "weather_past_forecast_day2.csv"
+FORECASTS_CSV = DATA_DIR / "forecasts.csv"
+MODELS_DIR = DATA_DIR.parent / "models"
+RESULTS_DIR = DATA_DIR.parent / "results"
 
 WEATHER_DAILY_VARS = [
     "temperature_2m_mean",

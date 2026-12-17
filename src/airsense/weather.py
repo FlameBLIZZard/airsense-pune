@@ -96,3 +96,55 @@ def forecast_snapshot(
         r["issued"] = issued.isoformat()
         r["target_date"] = r.pop("date")
     return rows
+
+
+
+PREVIOUS_RUNS_URL = "https://previous-runs-api.open-meteo.com/v1/forecast"
+PAST_FC_HOURLY = ["temperature_2m", "relative_humidity_2m", "precipitation", "wind_speed_10m", "surface_pressure"]
+
+
+def forecast_day2(client: httpx.Client, lat: float, lon: float, tz: str, start: date, end: date) -> list[dict]:
+    """Daily weather as forecast about two days ahead, for start..end (may include tomorrow).
+
+    Open-Meteo's previous-runs API keeps what each model run predicted: the
+    `*_previous_day2` value for hour h comes from a run about 48 hours before h.
+    For a target day T, all of it was available on the morning of T-1, which is
+    exactly when the daily job forecasts T. The same call serves the backtest
+    and the live job, so both see forecasts of the same quality.
+    """
+    params = {
+        "latitude": lat,
+        "longitude": lon,
+        "timezone": tz,
+        "start_date": start.isoformat(),
+        "end_date": end.isoformat(),
+        "hourly": ",".join(f"{v}_previous_day2" for v in PAST_FC_HOURLY),
+    }
+    resp = client.get(PREVIOUS_RUNS_URL, params=params)
+    resp.raise_for_status()
+    hourly = resp.json()["hourly"]
+    days: dict[str, dict[str, list]] = {}
+    for i, t in enumerate(hourly["time"]):
+        d = days.setdefault(t[:10], {v: [] for v in PAST_FC_HOURLY})
+        for v in PAST_FC_HOURLY:
+            x = hourly[f"{v}_previous_day2"][i]
+            if x is not None:
+                d[v].append(x)
+    rows = []
+    for day, d in sorted(days.items()):
+        if any(len(d[v]) < 24 for v in PAST_FC_HOURLY):
+            continue  # incomplete day: leave it missing rather than guess
+        rows.append(
+            {
+                "date": day,
+                "temperature_2m_mean": round(sum(d["temperature_2m"]) / 24, 1),
+                "temperature_2m_max": max(d["temperature_2m"]),
+                "temperature_2m_min": min(d["temperature_2m"]),
+                "relative_humidity_2m_mean": round(sum(d["relative_humidity_2m"]) / len(d["relative_humidity_2m"])),
+                "precipitation_sum": round(sum(d["precipitation"]), 1),
+                "wind_speed_10m_mean": round(sum(d["wind_speed_10m"]) / len(d["wind_speed_10m"]), 1),
+                "wind_speed_10m_max": max(d["wind_speed_10m"]),
+                "surface_pressure_mean": round(sum(d["surface_pressure"]) / len(d["surface_pressure"]), 1),
+            }
+        )
+    return rows

@@ -1,8 +1,9 @@
-"""Command line: python -m airsense {stations,collect,backfill,check,status}."""
+"""Command line: python -m airsense {stations,collect,backfill,check,status,train,forecast,drift}."""
 
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import sys
 from datetime import date, datetime, timedelta, timezone
@@ -152,6 +153,46 @@ def cmd_status(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_train(args: argparse.Namespace) -> int:
+    from airsense import forecast
+
+    meta = forecast.train(_today())
+    print(f"trained model {meta['version']} on {meta['trained_on_rows']} days through {meta['trained_through']}")
+    return 0
+
+
+def cmd_forecast(args: argparse.Namespace) -> int:
+    """Daily job after collect: refresh the 2-day-ahead weather forecasts, retrain on
+    the 1st of each month (or if no model exists), then forecast tomorrow."""
+    from airsense import forecast
+
+    today = _today()
+    with httpx.Client(timeout=120.0) as client:
+        rows = weather.forecast_day2(
+            client, config.PUNE_LAT, config.PUNE_LON, config.TIMEZONE,
+            today - timedelta(days=args.days), today + timedelta(days=1),
+        )
+    store.upsert(config.WEATHER_FC_DAY2_CSV, rows, ["date"])
+    if args.retrain or today.day == 1 or not forecast.MODEL_FILE.exists():
+        meta = forecast.train(today)
+        print(f"retrained model {meta['version']} on {meta['trained_on_rows']} days")
+    out = forecast.issue(today)
+    if out:
+        print(f"forecast for {out['target_date']}: {out['forecast']} ug/m3 (persistence {out['persistence']})")
+    return 0
+
+
+def cmd_drift(args: argparse.Namespace) -> int:
+    """Exit code 1 on a drift alert, so the scheduled workflow fails and GitHub notifies."""
+    from airsense import forecast
+
+    st = forecast.drift_status()
+    config.RESULTS_DIR.mkdir(exist_ok=True)
+    (config.DATA_DIR / "drift.json").write_text(json.dumps({"checked": _today().isoformat(), **st}, indent=2))
+    print(json.dumps(st, indent=2))
+    return 1 if st["alert"] else 0
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="airsense")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -164,6 +205,12 @@ def main(argv: list[str] | None = None) -> int:
     b.set_defaults(fn=cmd_backfill)
     sub.add_parser("check", help="run data-quality checks").set_defaults(fn=cmd_check)
     sub.add_parser("status", help="print data coverage").set_defaults(fn=cmd_status)
+    sub.add_parser("train", help="fit the deployed model on all measured days").set_defaults(fn=cmd_train)
+    fc = sub.add_parser("forecast", help="daily job: forecast tomorrow's PM2.5")
+    fc.add_argument("--days", type=int, default=10, help="weather-forecast days to refresh")
+    fc.add_argument("--retrain", action="store_true")
+    fc.set_defaults(fn=cmd_forecast)
+    sub.add_parser("drift", help="compare live error with the backtest; exit 1 on alert").set_defaults(fn=cmd_drift)
     args = p.parse_args(argv)
     return args.fn(args)
 

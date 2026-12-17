@@ -1,0 +1,201 @@
+{
+  "validation_months": [
+    "2025-10",
+    "2026-03"
+  ],
+  "test_from": "2026-04",
+  "target": "ratio",
+  "params": {
+    "objective": "l1",
+    "learning_rate": 0.03,
+    "n_estimators": 300,
+    "num_leaves": 15,
+    "min_child_samples": 10,
+    "subsample": 0.8,
+    "subsample_freq": 1,
+    "colsample_bytree": 0.8,
+    "reg_lambda": 1.0,
+    "random_state": 0,
+    "verbose": -1
+  },
+  "horizons": {
+    "1": {
+      "validation": {
+        "days": 153,
+        "first_issue": "2025-10-01",
+        "last_issue": "2026-03-31",
+        "mae_persistence": 8.28,
+        "mae_mean7": 12.158,
+        "mae_lgbm": 8.024,
+        "gain_vs_persistence": 0.0309
+      },
+      "test": {
+        "days": 229,
+        "first_issue": "2026-04-01",
+        "last_issue": "2026-12-16",
+        "mae_persistence": 5.267,
+        "mae_mean7": 6.776,
+        "mae_lgbm": 4.956,
+        "gain_vs_persistence": 0.059,
+        "gain_95ci": [
+          0.0094,
+          0.1248
+        ]
+      },
+      "test_by_month": [
+        {
+          "month": "2026-04",
+          "days": 28,
+          "train_rows": 357,
+          "mae_persistence": 5.561,
+          "mae_lgbm": 4.744
+        },
+        {
+          "month": "2026-05",
+          "days": 28,
+          "train_rows": 385,
+          "mae_persistence": 2.721,
+          "mae_lgbm": 2.149
+        },
+        {
+          "month": "2026-06",
+          "days": 26,
+          "train_rows": 413,
+          "mae_persistence": 1.683,
+          "mae_lgbm": 1.684
+        },
+        {
+          "month": "2026-07",
+          "days": 31,
+          "train_rows": 439,
+          "mae_persistence": 2.525,
+          "mae_lgbm": 2.331
+        },
+        {
+          "month": "2026-08",
+          "days": 27,
+          "train_rows": 470,
+          "mae_persistence": 1.791,
+          "mae_lgbm": 1.994
+        },
+        {
+          "month": "2026-09",
+          "days": 30,
+          "train_rows": 497,
+          "mae_persistence": 3.46,
+          "mae_lgbm": 3.36
+        },
+        {
+          "month": "2026-10",
+          "days": 22,
+          "train_rows": 527,
+          "mae_persistence": 5.03,
+          "mae_lgbm": 4.812
+        },
+        {
+          "month": "2026-11",
+          "days": 25,
+          "train_rows": 549,
+          "mae_persistence": 19.554,
+          "mae_lgbm": 18.689
+        },
+        {
+          "month": "2026-12",
+          "days": 12,
+          "train_rows": 574,
+          "mae_persistence": 8.383,
+          "mae_lgbm": 8.185
+        }
+      ]
+    },
+    "2": {
+      "validation": {
+        "days": 150,
+        "first_issue": "2025-10-01",
+        "last_issue": "2026-03-31",
+        "mae_persistence": 12.183,
+        "mae_mean7": 13.697,
+        "mae_lgbm": 11.87,
+        "gain_vs_persistence": 0.0257
+      },
+      "test": {
+        "days": 223,
+        "first_issue": "2026-04-01",
+        "last_issue": "2026-12-14",
+        "mae_persistence": 7.075,
+        "mae_mean7": 7.388,
+        "mae_lgbm": 5.982,
+        "gain_vs_persistence": 0.1545,
+        "gain_95ci": [
+          0.0762,
+          0.2276
+        ]
+      },
+      "test_by_month": [
+        {
+          "month": "2026-04",
+          "days": 28,
+          "train_rows": 352,
+          "mae_persistence": 7.537,
+          "mae_lgbm": 5.105
+        },
+        {
+          "month": "2026-05",
+          "days": 27,
+          "train_rows": 380,
+          "mae_persistence": 3.817,
+          "mae_lgbm": 2.398
+        },
+        {
+          "month": "2026-06",
+          "days": 25,
+          "train_rows": 407,
+          "mae_persistence": 2.392,
+          "mae_lgbm": 1.681
+        },
+        {
+          "month": "2026-07",
+          "days": 31,
+          "train_rows": 432,
+          "mae_persistence": 2.645,
+          "mae_lgbm": 2.436
+        },
+        {
+          "month": "2026-08",
+          "days": 26,
+          "train_rows": 463,
+          "mae_persistence": 1.802,
+          "mae_lgbm": 2.553
+        },
+        {
+          "month": "2026-09",
+          "days": 30,
+          "train_rows": 489,
+          "mae_persistence": 4.993,
+          "mae_lgbm": 4.854
+        },
+        {
+          "month": "2026-10",
+          "days": 21,
+          "train_rows": 519,
+          "mae_persistence": 7.214,
+          "mae_lgbm": 6.418
+        },
+        {
+          "month": "2026-11",
+          "days": 24,
+          "train_rows": 540,
+          "mae_persistence": 26.094,
+          "mae_lgbm": 23.026
+        },
+        {
+          "month": "2026-12",
+          "days": 11,
+          "train_rows": 564,
+          "mae_persistence": 13.409,
+          "mae_lgbm": 9.94
+        }
+      ]
+    }
+  }
+}

@@ -8,11 +8,20 @@ authors = [{ name = "Aditya Girish Bhoite" }]
 requires-python = ">=3.12"
 dependencies = [
     "httpx>=0.27",
+    "lightgbm>=4.7.0",
     "pandas>=2.2",
 ]
 
 [dependency-groups]
+dashboard = [
+    "altair>=6.4.0",
+    "streamlit>=1.68.0",
+]
 dev = ["pytest>=8"]
+train = [
+    "matplotlib>=3.11.2",
+    "mlflow>=3.18.2",
+]
 
 [project.scripts]
 airsense = "airsense.__main__:main"
