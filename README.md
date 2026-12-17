@@ -2,6 +2,8 @@
 
 [![ci](https://github.com/FlameBLIZZard/airsense-pune/actions/workflows/ci.yml/badge.svg)](https://github.com/FlameBLIZZard/airsense-pune/actions/workflows/ci.yml) [![collect](https://github.com/FlameBLIZZard/airsense-pune/actions/workflows/collect.yml/badge.svg)](https://github.com/FlameBLIZZard/airsense-pune/actions/workflows/collect.yml) ![Python 3.12](https://img.shields.io/badge/python-3.12-blue) ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 
+**Live dashboard:** https://flameblizzard.github.io/airsense-pune/ (rebuilt after every daily run).
+
 Next-day PM2.5 forecasting for Pune, run as a monitored daily service.
 
 Every morning a GitHub Action collects yesterday's PM2.5 from 14 government monitoring stations and the weather, checks the data, forecasts tomorrow's city-wide PM2.5 with LightGBM, and compares live error with the backtest. If the live error drifts too far above the backtest level, the run fails and GitHub emails the owner. A Streamlit dashboard shows all of it.
