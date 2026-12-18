@@ -29,6 +29,8 @@ jobs:
         env:
           OPENAQ_API_KEY: ${{ secrets.OPENAQ_API_KEY }}
       - name: Forecast tomorrow (retrains on the 1st of each month)
+        id: forecast
+        continue-on-error: true # a forecast failure must not throw away the collected data
         run: uv run python -m airsense forecast
       - name: Drift check
         id: drift
@@ -45,8 +47,9 @@ jobs:
             git commit -m "data: daily collect and forecast $(date -u +%F)"
             git push
           fi
-      - name: Fail the run on a drift alert (GitHub emails the owner)
-        if: steps.drift.outcome == 'failure'
+      - name: Fail the run on a forecast error or drift alert (GitHub emails the owner)
+        if: steps.forecast.outcome == 'failure' || steps.drift.outcome == 'failure'
         run: |
-          cat data/drift.json
+          echo "forecast: ${{ steps.forecast.outcome }}, drift: ${{ steps.drift.outcome }}"
+          cat data/drift.json || true
           exit 1

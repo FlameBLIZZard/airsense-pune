@@ -167,7 +167,10 @@ def cmd_forecast(args: argparse.Namespace) -> int:
     from airsense import forecast
 
     today = _today()
-    with httpx.Client(timeout=120.0) as client:
+    # Retry failed connects (Open-Meteo's TLS handshake timed out on 2026-12-18) and give up
+    # on a dead connection in 15 s instead of 120 s; slow responses still get 120 s.
+    transport = httpx.HTTPTransport(retries=3)
+    with httpx.Client(timeout=httpx.Timeout(120.0, connect=15.0), transport=transport) as client:
         rows = weather.forecast_day2(
             client, config.PUNE_LAT, config.PUNE_LON, config.TIMEZONE,
             today - timedelta(days=args.days), today + timedelta(days=1),
