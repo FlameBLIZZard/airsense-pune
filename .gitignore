@@ -10,3 +10,12 @@ mlruns/
 mlflow.db
 mlartifacts/
 site/
+
+# Secrets and local config (never commit)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+.dev.vars
