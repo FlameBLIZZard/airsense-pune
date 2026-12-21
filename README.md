@@ -2,7 +2,7 @@
 
 [![ci](https://github.com/FlameBLIZZard/airsense-pune/actions/workflows/ci.yml/badge.svg)](https://github.com/FlameBLIZZard/airsense-pune/actions/workflows/ci.yml) [![collect](https://github.com/FlameBLIZZard/airsense-pune/actions/workflows/collect.yml/badge.svg)](https://github.com/FlameBLIZZard/airsense-pune/actions/workflows/collect.yml) ![Python 3.12](https://img.shields.io/badge/python-3.12-blue) ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 
-**Live dashboard:** https://flameblizzard.github.io/airsense-pune/ (rebuilt after every daily run).
+**Live dashboard:** https://portfolio.aditya-dev.com/airsense-pune/ (rebuilt after every daily run).
 
 Next-day PM2.5 forecasting for Pune, run as a monitored daily service.
 
