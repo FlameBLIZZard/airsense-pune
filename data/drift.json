@@ -1,8 +1,8 @@
 {
-  "checked": "2026-12-22",
-  "scored_forecasts": 4,
-  "window": 4,
+  "checked": "2026-12-23",
+  "scored_forecasts": 5,
+  "window": 5,
   "alert": false,
   "reasons": [],
-  "state": "warming up: 4 of 14 scored forecasts needed"
+  "state": "warming up: 5 of 14 scored forecasts needed"
 }
