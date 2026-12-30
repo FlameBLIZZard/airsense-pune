@@ -2,12 +2,39 @@
 
 from __future__ import annotations
 
+import time
 from datetime import date, timedelta
 
 import httpx
 
 ARCHIVE_URL = "https://archive-api.open-meteo.com/v1/archive"
 FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
+
+# Open-Meteo sometimes answers 502/503/504 or times out for a minute or two
+# (a 504 from the archive API failed the 29 Dec collect run), so every call
+# retries a few times with backoff before giving up.
+MAX_ATTEMPTS = 4
+BACKOFF_S = 5.0
+_sleep = time.sleep  # replaced in tests
+
+
+def _get(client: httpx.Client, url: str, params: dict) -> dict:
+    """GET JSON from Open-Meteo, retrying on 429, 5xx and network errors."""
+    for attempt in range(1, MAX_ATTEMPTS + 1):
+        try:
+            resp = client.get(url, params=params)
+        except httpx.TransportError:
+            if attempt == MAX_ATTEMPTS:
+                raise
+        else:
+            if resp.status_code != 429 and resp.status_code < 500:
+                resp.raise_for_status()
+                return resp.json()
+            if attempt == MAX_ATTEMPTS:
+                resp.raise_for_status()
+        _sleep(BACKOFF_S * 2 ** (attempt - 1))  # 5, 10, 20 s
+    raise AssertionError("unreachable")
+
 
 # The archive lags a few days behind today; the forecast API covers recent past days.
 ARCHIVE_LAG_DAYS = 7
@@ -43,24 +70,21 @@ def observed(
     rows: list[dict] = []
     archive_end = min(end, today - timedelta(days=ARCHIVE_LAG_DAYS))
     if start <= archive_end:
-        resp = client.get(
+        body = _get(
+            client,
             ARCHIVE_URL,
-            params={**common, "start_date": start.isoformat(), "end_date": archive_end.isoformat()},
+            {**common, "start_date": start.isoformat(), "end_date": archive_end.isoformat()},
         )
-        resp.raise_for_status()
-        rows.extend(_daily_rows(resp.json(), variables))
+        rows.extend(_daily_rows(body, variables))
     recent_start = max(start, archive_end + timedelta(days=1))
     if recent_start <= end:
         past_days = (today - recent_start).days
         if past_days > MAX_PAST_DAYS:
             raise ValueError(f"recent window too long: {past_days} days")
-        resp = client.get(
-            FORECAST_URL, params={**common, "past_days": past_days, "forecast_days": 1}
-        )
-        resp.raise_for_status()
+        body = _get(client, FORECAST_URL, {**common, "past_days": past_days, "forecast_days": 1})
         rows.extend(
             r
-            for r in _daily_rows(resp.json(), variables)
+            for r in _daily_rows(body, variables)
             if recent_start.isoformat() <= r["date"] <= end.isoformat()
         )
     return rows
@@ -80,9 +104,10 @@ def forecast_snapshot(
     Saved daily so the PM2.5 model can be trained on the forecasts it will really have,
     not on weather that was only known afterwards.
     """
-    resp = client.get(
+    body = _get(
+        client,
         FORECAST_URL,
-        params={
+        {
             "latitude": lat,
             "longitude": lon,
             "timezone": tz,
@@ -90,8 +115,7 @@ def forecast_snapshot(
             "forecast_days": days_ahead + 1,
         },
     )
-    resp.raise_for_status()
-    rows = _daily_rows(resp.json(), variables)
+    rows = _daily_rows(body, variables)
     for r in rows:
         r["issued"] = issued.isoformat()
         r["target_date"] = r.pop("date")
@@ -120,9 +144,7 @@ def forecast_day2(client: httpx.Client, lat: float, lon: float, tz: str, start: 
         "end_date": end.isoformat(),
         "hourly": ",".join(f"{v}_previous_day2" for v in PAST_FC_HOURLY),
     }
-    resp = client.get(PREVIOUS_RUNS_URL, params=params)
-    resp.raise_for_status()
-    hourly = resp.json()["hourly"]
+    hourly = _get(client, PREVIOUS_RUNS_URL, params)["hourly"]
     days: dict[str, dict[str, list]] = {}
     for i, t in enumerate(hourly["time"]):
         d = days.setdefault(t[:10], {v: [] for v in PAST_FC_HOURLY})
