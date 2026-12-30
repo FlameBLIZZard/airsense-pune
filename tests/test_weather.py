@@ -49,3 +49,56 @@ def test_forecast_snapshot_is_labelled_with_issue_date():
     rows = weather.forecast_snapshot(_client([]), 18.5, 73.8, "Asia/Kolkata", VARS, date(2026, 12, 16))
     assert [r["target_date"] for r in rows] == ["2026-12-16", "2026-12-17", "2026-12-18"]
     assert all(r["issued"] == "2026-12-16" for r in rows)
+
+
+def _flaky(failures, final=None):
+    """Client whose first responses are the given failures (status codes or exceptions)."""
+    seq = list(failures)
+    calls = []
+
+    def handler(request):
+        calls.append(request.url.host)
+        if seq:
+            f = seq.pop(0)
+            if isinstance(f, Exception):
+                raise f
+            return httpx.Response(f, request=request)
+        return final(request)
+
+    return httpx.Client(transport=httpx.MockTransport(handler)), calls
+
+
+def _ok(request):
+    return httpx.Response(200, json=_body(date(2026, 12, 16), date(2026, 12, 18)))
+
+
+def test_open_meteo_504_and_timeout_are_retried(monkeypatch):
+    sleeps = []
+    monkeypatch.setattr(weather, "_sleep", sleeps.append)
+    client, calls = _flaky([504, httpx.ConnectTimeout("handshake timed out")], _ok)
+    rows = weather.forecast_snapshot(client, 18.5, 73.8, "Asia/Kolkata", VARS, date(2026, 12, 16))
+    assert len(rows) == 3
+    assert len(calls) == 3
+    assert sleeps == [5.0, 10.0]
+
+
+def test_open_meteo_gives_up_after_max_attempts(monkeypatch):
+    monkeypatch.setattr(weather, "_sleep", lambda s: None)
+    client, calls = _flaky([504] * weather.MAX_ATTEMPTS, _ok)
+    try:
+        weather.forecast_snapshot(client, 18.5, 73.8, "Asia/Kolkata", VARS, date(2026, 12, 16))
+    except httpx.HTTPStatusError as e:
+        assert e.response.status_code == 504
+    else:
+        raise AssertionError("expected HTTPStatusError")
+    assert len(calls) == weather.MAX_ATTEMPTS
+
+
+def test_open_meteo_client_errors_are_not_retried(monkeypatch):
+    monkeypatch.setattr(weather, "_sleep", lambda s: None)
+    client, calls = _flaky([400], _ok)
+    try:
+        weather.forecast_snapshot(client, 18.5, 73.8, "Asia/Kolkata", VARS, date(2026, 12, 16))
+    except httpx.HTTPStatusError:
+        pass
+    assert len(calls) == 1
