@@ -39,7 +39,13 @@ class OpenAQ:
             if wait > 0:
                 time.sleep(wait)
             self._last_call = time.monotonic()
-            resp = self._client.get(path, params=params, headers=self._headers)
+            try:
+                resp = self._client.get(path, params=params, headers=self._headers)
+            except httpx.TransportError as e:  # timeout, reset connection, DNS blip
+                if attempt == self._max_retries - 1:
+                    raise OpenAQError(f"GET {path} failed after {self._max_retries} attempts: {e!r}") from e
+                time.sleep(min(2.0 ** attempt, 60.0))
+                continue
             if resp.status_code == 429 or resp.status_code >= 500:
                 reset = resp.headers.get("x-ratelimit-reset")
                 delay = float(reset) if reset and reset.isdigit() else 2.0 ** attempt

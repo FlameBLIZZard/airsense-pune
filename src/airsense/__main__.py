@@ -12,7 +12,7 @@ import httpx
 import pandas as pd
 
 from airsense import config, quality, store, weather
-from airsense.openaq import OpenAQ
+from airsense.openaq import OpenAQ, OpenAQError
 
 
 def _today() -> date:
@@ -34,16 +34,32 @@ def _stations(api: OpenAQ, refresh: bool) -> pd.DataFrame:
             config.PM25_PARAMETER_ID,
             config.ACTIVE_WITHIN_DAYS,
         )
-        config.DATA_DIR.mkdir(parents=True, exist_ok=True)
-        pd.DataFrame(rows).to_csv(config.STATIONS_CSV, index=False)
+        if rows:
+            config.DATA_DIR.mkdir(parents=True, exist_ok=True)
+            pd.DataFrame(rows).to_csv(config.STATIONS_CSV, index=False)
+        else:
+            # An empty answer is far more likely an OpenAQ glitch than every station
+            # closing; overwriting would leave no stations to collect until next Monday.
+            print("warning: OpenAQ listed no active PM2.5 stations; keeping the previous list", file=sys.stderr)
     return store.load(config.STATIONS_CSV)
 
 
 def _collect_pm25(api: OpenAQ, stations: pd.DataFrame, start: date, end: date) -> int:
+    """One sensor that errors (removed, or still failing after retries) is skipped with a
+    warning so the other sensors' data still lands; the run fails only if every sensor fails.
+    The 10-day refetch fills the skipped sensor's days on a later run."""
     added = 0
+    failed = []
     for sensor_id in stations["sensor_id"]:
-        rows = api.sensor_days(int(sensor_id), start, end)
+        try:
+            rows = api.sensor_days(int(sensor_id), start, end)
+        except OpenAQError as e:
+            print(f"warning: sensor {sensor_id} skipped: {e}", file=sys.stderr)
+            failed.append(sensor_id)
+            continue
         added += store.upsert(config.PM25_CSV, rows, ["sensor_id", "date"])
+    if failed and len(failed) == len(stations):
+        raise OpenAQError(f"all {len(failed)} PM2.5 sensors failed")
     return added
 
 

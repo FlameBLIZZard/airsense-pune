@@ -10,7 +10,10 @@ import pandas as pd
 def load(path: Path) -> pd.DataFrame:
     if not path.exists():
         return pd.DataFrame()
-    return pd.read_csv(path)
+    try:
+        return pd.read_csv(path)
+    except pd.errors.EmptyDataError:  # a zero-byte or header-less file
+        return pd.DataFrame()
 
 
 def upsert(path: Path, rows: list[dict], keys: list[str]) -> int:

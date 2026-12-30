@@ -42,5 +42,12 @@ jobs:
             echo "no changes"
           else
             git commit -m "data: backfill from ${{ inputs.start }}"
-            git push
+            # main may have moved while this ran (a merged PR, a manual commit). The bot
+            # only touches data/ and models/, so rebasing onto it is safe; retry a few times.
+            for i in 1 2 3; do
+              git pull --rebase origin main && git push && exit 0
+              git rebase --abort 2>/dev/null || true
+              sleep $((i * 10))
+            done
+            exit 1
           fi

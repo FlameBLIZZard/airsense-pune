@@ -45,7 +45,14 @@ jobs:
             echo "no changes"
           else
             git commit -m "data: daily collect and forecast $(date -u +%F)"
-            git push
+            # main may have moved while this ran (a merged PR, a manual commit). The bot
+            # only touches data/ and models/, so rebasing onto it is safe; retry a few times.
+            for i in 1 2 3; do
+              git pull --rebase origin main && git push && exit 0
+              git rebase --abort 2>/dev/null || true
+              sleep $((i * 10))
+            done
+            exit 1
           fi
       - name: Fail the run on a forecast error or drift alert (GitHub emails the owner)
         if: steps.forecast.outcome == 'failure' || steps.drift.outcome == 'failure'
