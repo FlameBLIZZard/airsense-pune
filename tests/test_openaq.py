@@ -104,3 +104,19 @@ def test_rate_limit_is_retried(monkeypatch):
 
     assert _api(handler).sensor_days(1, date(2026, 1, 1), date(2026, 1, 2)) == []
     assert len(calls) == 2
+
+
+def test_network_errors_are_retried(monkeypatch):
+    import airsense.openaq as openaq_mod
+
+    monkeypatch.setattr(openaq_mod.time, "sleep", lambda s: None)
+    attempts = []
+
+    def handler(request):
+        attempts.append(1)
+        if len(attempts) < 3:
+            raise httpx.ReadTimeout("timed out", request=request)
+        return httpx.Response(200, json={"results": []})
+
+    assert _api(handler).sensor_days(101, date(2026, 12, 14), date(2026, 12, 15)) == []
+    assert len(attempts) == 3
