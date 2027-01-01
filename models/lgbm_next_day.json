@@ -1,7 +1,7 @@
 {
-  "version": "2026-12-17",
-  "trained_on_rows": 611,
-  "trained_through": "2026-12-16",
+  "version": "2027-01-01",
+  "trained_on_rows": 620,
+  "trained_through": "2026-12-30",
   "features": [
     "pm_lag1",
     "pm_lag2",
